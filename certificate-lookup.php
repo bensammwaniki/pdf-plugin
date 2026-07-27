@@ -185,13 +185,12 @@ function cld_render_template_page() {
 		<?php if ( isset( $_GET['cld_message'] ) ) : ?>
 			<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( $_GET['cld_message'] ) ) ); ?></p></div>
 		<?php endif; ?>
-		<p><?php esc_html_e( 'Select the finished PDF design that will be used as the certificate background. Set database fields and their positions in Certificates → Certificate Data Source.', 'certificate-lookup' ); ?></p>
+		<p><?php esc_html_e( 'Select the finished certificate image that will be used as the background. Set database fields and their positions in Certificates → Certificate Data Source.', 'certificate-lookup' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cld_save_template">
 			<?php wp_nonce_field( 'cld_save_template' ); ?>
 			<table class="form-table" role="presentation">
-				<tr><th scope="row"><label for="cld-pdf-template-id"><?php esc_html_e( 'PDF certificate design', 'certificate-lookup' ); ?></label></th><td><input type="hidden" id="cld-pdf-template-id" name="pdf_template_id" value="<?php echo esc_attr( $pdf_template_id ); ?>"><button type="button" class="button" id="cld-select-pdf-template"><?php esc_html_e( 'Choose PDF from Media Library', 'certificate-lookup' ); ?></button><span id="cld-pdf-template-name"><?php echo esc_html( $pdf_template_id ? get_the_title( $pdf_template_id ) : __( 'No PDF selected', 'certificate-lookup' ) ); ?></span><p class="description"><?php esc_html_e( 'Upload your finished certificate design as a PDF. The plugin writes database values over this page.', 'certificate-lookup' ); ?></p></td></tr>
-				<tr><th scope="row"><label for="cld-pdf-template-page"><?php esc_html_e( 'PDF page', 'certificate-lookup' ); ?></label></th><td><input class="small-text" min="1" type="number" id="cld-pdf-template-page" name="pdf_template_page" value="<?php echo esc_attr( $pdf_page ); ?>"></td></tr>
+				<tr><th scope="row"><label for="cld-template-image-id"><?php esc_html_e( 'Certificate background image', 'certificate-lookup' ); ?></label></th><td><input type="hidden" id="cld-template-image-id" name="template_image_id" value="<?php echo esc_attr( absint( get_option( 'cld_template_image_id', 0 ) ) ); ?>"><button type="button" class="button" id="cld-select-template-image"><?php esc_html_e( 'Choose Image from Media Library', 'certificate-lookup' ); ?></button><span id="cld-template-image-name"><?php $image_id = absint( get_option( 'cld_template_image_id', 0 ) ); echo esc_html( $image_id ? get_the_title( $image_id ) : __( 'No image selected', 'certificate-lookup' ) ); ?></span><p class="description"><?php esc_html_e( 'Upload a PNG or JPG certificate design. The plugin writes database values over this image and generates a PDF.', 'certificate-lookup' ); ?></p></td></tr>
 			</table>
 			<?php submit_button( __( 'Save Template', 'certificate-lookup' ) ); ?>
 		</form>
@@ -207,6 +206,7 @@ function cld_save_template() {
 
 	$template_html = wp_unslash( $_POST['template_html'] ?? '' );
 	$template_css  = wp_unslash( $_POST['template_css'] ?? '' );
+	$template_image_id = absint( $_POST['template_image_id'] ?? 0 );
 	$pdf_template_id = absint( $_POST['pdf_template_id'] ?? 0 );
 	$pdf_page        = max( 1, absint( $_POST['pdf_template_page'] ?? 1 ) );
 	$pdf_positions   = array();
@@ -226,6 +226,7 @@ function cld_save_template() {
 
 	update_option( 'cld_certificate_template_html', $template_html );
 	update_option( 'cld_certificate_template_css', $template_css );
+	update_option( 'cld_template_image_id', $template_image_id );
 	update_option( 'cld_pdf_template_id', $pdf_template_id );
 	update_option( 'cld_pdf_template_page', $pdf_page );
 	update_option( 'cld_pdf_positions', $pdf_positions );
@@ -391,33 +392,31 @@ add_action( 'admin_post_cld_preview_certificate_template', 'cld_preview_certific
 add_action( 'admin_post_nopriv_cld_preview_certificate_template', 'cld_preview_certificate_template' );
 
 function cld_output_pdf_certificate( $certificate, $certificate_number, $inline = false ) {
-	$pdf_template_id = absint( get_option( 'cld_pdf_template_id', 0 ) );
-	if ( ! $pdf_template_id ) {
-		wp_die( esc_html__( 'No PDF template has been selected yet.', 'certificate-lookup' ) );
-	}
-
 	if ( ! class_exists( '\\setasign\\Fpdi\\Tcpdf\\Fpdi' ) ) {
-		wp_die( esc_html__( 'The PDF library is unavailable. Reinstall the plugin dependencies before downloading certificates.', 'certificate-lookup' ) );
+		wp_die( esc_html__( 'The PDF library is unavailable. Reinstall the plugin dependencies before previewing or downloading certificates.', 'certificate-lookup' ) );
 	}
 
-	$pdf_template_path = get_attached_file( $pdf_template_id );
-	if ( ! $pdf_template_path || 'application/pdf' !== get_post_mime_type( $pdf_template_id ) || ! file_exists( $pdf_template_path ) ) {
-		wp_die( esc_html__( 'The selected PDF template is unavailable. Select a valid PDF in Certificate Template settings.', 'certificate-lookup' ) );
+	$template_image_id = absint( get_option( 'cld_template_image_id', 0 ) );
+	$template_image_path = $template_image_id ? get_attached_file( $template_image_id ) : '';
+	$template_image_size = $template_image_path && file_exists( $template_image_path ) ? getimagesize( $template_image_path ) : false;
+
+	if ( $template_image_size ) {
+		$pdf = new \setasign\Fpdi\Tcpdf\Fpdi( 'P', 'mm', 'A4', true, 'UTF-8', false );
+		$pdf->SetAutoPageBreak( false, 0 );
+		$page_width  = $template_image_size[0] >= $template_image_size[1] ? 297 : 210;
+		$page_height = $page_width * ( $template_image_size[1] / $template_image_size[0] );
+		$pdf->AddPage( $page_width >= $page_height ? 'L' : 'P', array( $page_width, $page_height ) );
+		$pdf->Image( $template_image_path, 0, 0, $page_width, $page_height, '', '', '', false, 300 );
+		cld_write_certificate_fields( $pdf, $certificate );
+		$pdf->Output( sanitize_file_name( 'certificate-' . $certificate_number . '.pdf' ), $inline ? 'I' : 'D' );
+		exit;
 	}
 
-	$pdf_page      = max( 1, absint( get_option( 'cld_pdf_template_page', 1 ) ) );
+	wp_die( esc_html__( 'Select a valid certificate background image before previewing or downloading a certificate.', 'certificate-lookup' ) );
+}
+
+function cld_write_certificate_fields( $pdf, $certificate ) {
 	$field_mappings = get_option( 'cld_pdf_field_mappings', array() );
-	$pdf            = new \setasign\Fpdi\Tcpdf\Fpdi( 'P', 'mm', 'A4', true, 'UTF-8', false );
-	$pdf->SetAutoPageBreak( false, 0 );
-	$page_count     = $pdf->setSourceFile( $pdf_template_path );
-	if ( $pdf_page > $page_count ) {
-		wp_die( esc_html__( 'The selected PDF page does not exist in this template.', 'certificate-lookup' ) );
-	}
-
-	$template_id   = $pdf->importPage( $pdf_page );
-	$template_size = $pdf->getTemplateSize( $template_id );
-	$pdf->AddPage( $template_size['orientation'], array( $template_size['width'], $template_size['height'] ) );
-	$pdf->useTemplate( $template_id );
 	$pdf->SetTextColor( 29, 41, 57 );
 	$pdf->SetFont( 'dejavusans', '', 12 );
 
@@ -438,7 +437,4 @@ function cld_output_pdf_certificate( $certificate, $certificate_number, $inline 
 		$pdf->SetXY( (float) $mapping['x'], (float) $mapping['y'] );
 		$pdf->Cell( 0, 8, $text, 0, 0, 'L', false, '', 0, false, 'T', 'M' );
 	}
-
-	$pdf->Output( sanitize_file_name( 'certificate-' . $certificate_number . '.pdf' ), $inline ? 'I' : 'D' );
-	exit;
 }
