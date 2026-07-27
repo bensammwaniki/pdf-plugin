@@ -337,24 +337,28 @@ function cld_lookup_shortcode() {
 		$certificate_number = sanitize_text_field( wp_unslash( $_POST['certificate_number'] ?? '' ) );
 		$certificate        = cld_get_certificate( $certificate_number );
 	}
+	$preview_url  = wp_nonce_url( admin_url( 'admin-post.php?action=cld_preview_certificate_template' ), 'cld_preview_template' );
+	$download_url = '';
+	if ( $certificate ) {
+		$download_url = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number );
+		$preview_url  = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&inline=1&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number );
+	}
 
 	ob_start();
 	?>
-	<div class="cld-lookup<?php echo $certificate ? ' cld-lookup--found' : ''; ?>">
+	<div class="cld-lookup cld-lookup--found">
 		<div class="cld-lookup__panel"><form method="post" class="cld-lookup__form">
 			<?php wp_nonce_field( 'cld_lookup', 'cld_lookup_nonce' ); ?>
 			<label for="cld-certificate-number"><?php esc_html_e( 'Certificate number', 'certificate-lookup' ); ?></label>
 			<input id="cld-certificate-number" name="certificate_number" value="<?php echo esc_attr( $certificate_number ); ?>" required>
 			<button type="submit" name="cld_lookup_submit"><?php esc_html_e( 'Find Certificate', 'certificate-lookup' ); ?></button>
 		</form>
-		<?php if ( $searched && $certificate ) : $download_url = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number ); $preview_url = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&inline=1&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number ); ?>
+		<?php if ( $searched && $certificate ) : ?>
 			<div class="cld-lookup__result cld-lookup__result--success"><strong><?php esc_html_e( 'Certificate found', 'certificate-lookup' ); ?></strong><a class="cld-download" href="<?php echo esc_url( $download_url ); ?>"><?php esc_html_e( 'Download Certificate', 'certificate-lookup' ); ?></a></div>
-		</div><div class="cld-lookup__preview"><iframe title="<?php esc_attr_e( 'Certificate preview', 'certificate-lookup' ); ?>" src="<?php echo esc_url( $preview_url ); ?>"></iframe></div>
 		<?php elseif ( $searched ) : ?>
 			<p class="cld-lookup__result cld-lookup__result--error"><?php esc_html_e( 'No certificate matches that number. Check it and try again.', 'certificate-lookup' ); ?></p>
-		</div>
-		<?php else : ?></div>
 		<?php endif; ?>
+		</div><div class="cld-lookup__preview"><iframe title="<?php esc_attr_e( 'Certificate preview', 'certificate-lookup' ); ?>" src="<?php echo esc_url( $preview_url ); ?>"></iframe></div>
 	</div>
 	<?php
 	return ob_get_clean();
@@ -377,6 +381,15 @@ function cld_download_certificate() {
 add_action( 'admin_post_cld_download_certificate', 'cld_download_certificate' );
 add_action( 'admin_post_nopriv_cld_download_certificate', 'cld_download_certificate' );
 
+function cld_preview_certificate_template() {
+	if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ?? '' ) ), 'cld_preview_template' ) ) {
+		wp_die( esc_html__( 'This preview link is invalid or has expired.', 'certificate-lookup' ) );
+	}
+	cld_output_pdf_certificate( null, 'preview', true );
+}
+add_action( 'admin_post_cld_preview_certificate_template', 'cld_preview_certificate_template' );
+add_action( 'admin_post_nopriv_cld_preview_certificate_template', 'cld_preview_certificate_template' );
+
 function cld_output_pdf_certificate( $certificate, $certificate_number, $inline = false ) {
 	$pdf_template_id = absint( get_option( 'cld_pdf_template_id', 0 ) );
 	if ( ! $pdf_template_id ) {
@@ -395,6 +408,7 @@ function cld_output_pdf_certificate( $certificate, $certificate_number, $inline 
 	$pdf_page      = max( 1, absint( get_option( 'cld_pdf_template_page', 1 ) ) );
 	$field_mappings = get_option( 'cld_pdf_field_mappings', array() );
 	$pdf            = new \setasign\Fpdi\Tcpdf\Fpdi( 'P', 'mm', 'A4', true, 'UTF-8', false );
+	$pdf->SetAutoPageBreak( false, 0 );
 	$page_count     = $pdf->setSourceFile( $pdf_template_path );
 	if ( $pdf_page > $page_count ) {
 		wp_die( esc_html__( 'The selected PDF page does not exist in this template.', 'certificate-lookup' ) );
@@ -408,6 +422,9 @@ function cld_output_pdf_certificate( $certificate, $certificate_number, $inline 
 	$pdf->SetFont( 'dejavusans', '', 12 );
 
 	foreach ( $field_mappings as $mapping ) {
+		if ( ! $certificate ) {
+			break;
+		}
 		$text_template = $mapping['template'] ?? '';
 		if ( ! $text_template ) {
 			continue;
