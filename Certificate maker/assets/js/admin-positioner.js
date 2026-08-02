@@ -11,13 +11,7 @@ jQuery(document).ready(function ($) {
 	// Measure text width in mm using a canvas
 	function measureTextMm(text, fontSizePt) {
 		if (!text) return 0;
-		var canvas = document.createElement('canvas');
-		var ctx = canvas.getContext('2d');
-		ctx.font = fontSizePt + 'pt Arial';
-		var pixels = ctx.measureText(text).width;
-		var canvasWidthPx = $canvas.width();
-		var pageWidthMm = pageWidth;
-		return (pixels / canvasWidthPx) * pageWidthMm;
+		return text.length * fontSizePt * 0.45;
 	}
 
 	// Render overlay elements on preview canvas based on table inputs
@@ -81,11 +75,13 @@ jQuery(document).ready(function ($) {
 			startX = evt.clientX;
 			startY = evt.clientY;
 
-			var canvasW = $canvas.width();
-			var canvasH = $canvas.height();
-
-			origLeftPercent = parseFloat($item.css('left')) || 0;
-			origTopPercent = parseFloat($item.css('top')) || 0;
+			// Use getBoundingClientRect to get the real visual position (accounts for translateY)
+			var canvasRect = $canvas[0].getBoundingClientRect();
+			var itemRect = $item[0].getBoundingClientRect();
+			var canvasW = canvasRect.width;
+			var canvasH = canvasRect.height;
+			origLeftPercent = ((itemRect.left - canvasRect.left) / canvasW) * 100;
+			origTopPercent = ((itemRect.top - canvasRect.top) / canvasH) * 100;
 
 			$(document).on('mousemove.clddrag touchmove.clddrag', function (moveEvent) {
 				if (!isDragging) return;

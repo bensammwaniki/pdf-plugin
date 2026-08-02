@@ -198,7 +198,7 @@ class CLD_Shortcode {
 				}
 
 				$rendered_text = strtr( $text_template, $values );
-				$text_width_mm = mb_strlen( $rendered_text ) * $size * 0.5;
+				$text_width_mm = strlen( $rendered_text ) * $size * 0.45;
 
 				// x = center of text, y = vertical center
 				if ( 'L' === $align ) {

@@ -128,7 +128,7 @@ class CLD_PDF {
 			$pdf->SetFont( $font_family, '', $font_size );
 			$pdf->SetTextColor( $color_rgb[0], $color_rgb[1], $color_rgb[2] );
 
-			$text_width = $pdf->GetStringWidth( $text );
+			$text_width = strlen( $text ) * $font_size * 0.45;
 			$x          = (float) ( $mapping['x'] ?? 0 );
 			$y          = (float) ( $mapping['y'] ?? 0 );
 
