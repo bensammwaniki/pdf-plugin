@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 /**
  * Class CLD_Shortcode
  * Handles frontend shortcode rendering, AJAX lookup queries, preview generator, and PDF downloads.
@@ -192,7 +192,23 @@ class CLD_Shortcode {
 				$font_size   = ( $size * 0.352778 / $page_width ) * 100;
 				$font_family = CLD_PDF::get_css_font_family( $font_setting );
 
-				$font_style = 'left:' . ( ( $x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw';
+				$align = strtoupper( $mapping['align'] ?? 'L' );
+				if ( ! in_array( $align, array( 'L', 'C', 'R' ), true ) ) {
+					$align = 'L';
+				}
+
+				$rendered_text = strtr( $text_template, $values );
+				$text_width_mm = mb_strlen( $rendered_text ) * $size * 0.5;
+
+				if ( 'C' === $align ) {
+					$css_x = $x - ( $text_width_mm / 2 );
+				} elseif ( 'R' === $align ) {
+					$css_x = $x - $text_width_mm;
+				} else {
+					$css_x = $x;
+				}
+
+				$font_style = 'left:' . ( ( $css_x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw;transform:translateY(-50%)';
 
 				if ( 'inherit' !== $font_family ) {
 					$font_style .= ';font-family:' . $font_family . ', Georgia, serif';
@@ -201,7 +217,6 @@ class CLD_Shortcode {
 				$color_value = sanitize_hex_color( $mapping['color'] ?? '#1d2939' ) ?: '#1d2939';
 				$font_style .= ';color:' . $color_value;
 
-				$rendered_text = strtr( $text_template, $values );
 				$output       .= '<span class="cld-preview-text" style="' . esc_attr( $font_style ) . '">' . esc_html( $rendered_text ) . '</span>';
 			}
 
