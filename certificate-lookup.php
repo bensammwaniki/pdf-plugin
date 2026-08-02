@@ -125,6 +125,20 @@ function cld_get_google_font_import_url( $font_setting ) {
 	return 'https://fonts.googleapis.com/css2?family=' . rawurlencode( $font_name ) . ':wght@400;700&display=swap';
 }
 
+function cld_get_google_font_links_markup( $font_setting ) {
+	$font_name = cld_normalize_font_setting( $font_setting );
+	if ( '' === $font_name ) {
+		return '';
+	}
+
+	$stylesheet_url = cld_get_google_font_import_url( $font_name );
+	if ( '' === $stylesheet_url ) {
+		return '';
+	}
+
+	return '<link rel="preconnect" href="https://fonts.googleapis.com">' . "\n" . '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' . "\n" . '<link href="' . esc_url( $stylesheet_url ) . '" rel="stylesheet">';
+}
+
 function cld_get_css_font_family( $font_setting ) {
 	$font_name = cld_normalize_font_setting( $font_setting );
 	if ( '' === $font_name ) {
@@ -441,7 +455,7 @@ function cld_render_image_preview( $certificate = null ) {
 
 	if ( $certificate ) {
 		$values = array();
-		$font_imports = array();
+		$font_links = array();
 		foreach ( get_object_vars( $certificate ) as $column => $value ) {
 			$values[ '{' . $column . '}' ] = (string) $value;
 		}
@@ -450,26 +464,29 @@ function cld_render_image_preview( $certificate = null ) {
 			if ( ! $text_template ) {
 				continue;
 			}
-			$font_import = cld_get_google_font_import_url( $mapping['font'] ?? '' );
-			if ( $font_import && ! in_array( $font_import, $font_imports, true ) ) {
-				$font_imports[] = $font_import;
+			$font_setting = $mapping['font'] ?? '';
+			$font_markup  = cld_get_google_font_links_markup( $font_setting );
+			if ( $font_markup && ! in_array( $font_markup, $font_links, true ) ) {
+				$font_links[] = $font_markup;
 			}
 			$x = max( 0, (float) ( $mapping['x'] ?? 0 ) );
 			$y = max( 0, (float) ( $mapping['y'] ?? 0 ) );
 			$size = max( 1, (float) ( $mapping['size'] ?? 12 ) );
 			$font_size = ( $size * 0.352778 / $page_width ) * 100;
-			$font_family = cld_get_css_font_family( $mapping['font'] ?? '' );
+			$font_family = cld_get_css_font_family( $font_setting );
 			$font_style = 'left:' . ( ( $x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw';
 			if ( 'inherit' !== $font_family ) {
 				$font_style .= ';font-family:' . $font_family . ', Georgia, serif';
 			}
-			$font_style .= ';color:' . sanitize_hex_color( $mapping['color'] ?? '#1d2939' );
+			$color_value = sanitize_hex_color( $mapping['color'] ?? '#1d2939' );
+			if ( ! $color_value ) {
+				$color_value = '#1d2939';
+			}
+			$font_style .= ';color:' . $color_value;
 			$output .= '<span class="cld-preview-text" style="' . esc_attr( $font_style ) . '">' . esc_html( strtr( $text_template, $values ) ) . '</span>';
 		}
-		if ( $font_imports ) {
-			$output = str_replace( '<div class="cld-preview-canvas"><img src="', '<div class="cld-preview-canvas"><style>' . implode( "\n", array_map( static function ( $import_url ) {
-				return '@import url(\"' . esc_url( $import_url ) . '\");';
-			}, $font_imports ) ) . '</style><img src="', $output );
+		if ( $font_links ) {
+			$output = str_replace( '<div class="cld-preview-canvas"><img src="', '<div class="cld-preview-canvas">' . implode( "\n", $font_links ) . '<img src="', $output );
 		}
 	}
 
@@ -493,17 +510,17 @@ function cld_lookup_shortcode() {
 
 	ob_start();
 	?>
-	<section class="cld-lookup-shell"><header class="cld-lookup-hero"><span><?php esc_html_e( 'Certificate Portal', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Find your certificate', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Enter the number printed on your certificate to preview it and download your PDF.', 'certificate-lookup' ); ?></p></header><div class="cld-lookup cld-lookup--found">
+	<section class="cld-lookup-shell"><header class="cld-lookup-hero"><span><?php esc_html_e( 'Certificate Portal', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Find your certificate'); ?></h2><p><?php esc_html_e( 'certificate-lookup' ); ?></p></header><div class="cld-lookup cld-lookup--found">
 		<div class="cld-lookup__panel"><form method="post" class="cld-lookup__form">
 			<?php wp_nonce_field( 'cld_lookup', 'cld_lookup_nonce' ); ?>
 			<label for="cld-certificate-number"><?php esc_html_e( 'Certificate number', 'certificate-lookup' ); ?></label>
-			<input id="cld-certificate-number" name="certificate_number" value="<?php echo esc_attr( $certificate_number ); ?>" placeholder="<?php esc_attr_e( 'Enter your certificate number', 'certificate-lookup' ); ?>" required>
+			<input id="cld-certificate-number" name="certificate_number" value="<?php echo esc_attr( $certificate_number ); ?>" placeholder="<?php esc_attr_e( 'Enter your BIB number', 'certificate-lookup' ); ?>" required>
 			<button type="submit" name="cld_lookup_submit"><?php esc_html_e( 'Find certificate', 'certificate-lookup' ); ?></button>
 		</form>
 		<?php if ( $searched && $certificate ) : ?>
-			<div class="cld-lookup__result cld-lookup__result--success"><strong><?php esc_html_e( 'Certificate found', 'certificate-lookup' ); ?></strong><span><?php esc_html_e( 'Your verified certificate is ready to download.', 'certificate-lookup' ); ?></span><a class="cld-download" href="<?php echo esc_url( $download_url ); ?>"><?php esc_html_e( 'Download certificate', 'certificate-lookup' ); ?></a></div>
+			<div class="cld-lookup__result cld-lookup__result--success"><strong><?php esc_html_e( 'Certificate found', 'certificate-lookup' ); ?></strong><span><?php esc_html_e( 'Your certificate is ready to download.', 'certificate-lookup' ); ?></span><a class="cld-download" href="<?php echo esc_url( $download_url ); ?>"><?php esc_html_e( 'Download certificate', 'certificate-lookup' ); ?></a></div>
 		<?php elseif ( $searched ) : ?>
-			<p class="cld-lookup__result cld-lookup__result--error"><?php esc_html_e( 'No certificate matches that number. Check it and try again.', 'certificate-lookup' ); ?></p>
+			<p class="cld-lookup__result cld-lookup__result--error"><?php esc_html_e( 'No certificate matches tis BIB number. Check it and try again.', 'certificate-lookup' ); ?></p>
 		<?php endif; ?>
 		</div><div class="cld-lookup__preview"><?php echo cld_render_image_preview( $certificate ); ?><?php if ( $certificate ) : ?><span class="cld-lookup__preview-badge"><?php esc_html_e( 'Verified', 'certificate-lookup' ); ?></span><?php endif; ?></div>
 	</div></section>
