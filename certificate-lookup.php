@@ -72,14 +72,32 @@ function cld_add_admin_menu() {
 add_action( 'admin_menu', 'cld_add_admin_menu' );
 
 function cld_enqueue_template_media( $hook ) {
-	if ( 'certificates_page_cld-certificate-template' !== $hook ) {
+	if ( ! in_array( $hook, array( 'toplevel_page_cld-certificates', 'certificates_page_cld-certificate-template' ), true ) ) {
 		return;
 	}
 
-	wp_enqueue_media();
-	wp_enqueue_script( 'cld-template-media', CLD_URL . 'assets/js/template-media.js', array( 'jquery' ), CLD_VERSION, true );
+	wp_enqueue_style( 'cld-admin', CLD_URL . 'assets/css/admin.css', array(), CLD_VERSION );
+	if ( 'certificates_page_cld-certificate-template' === $hook ) {
+		wp_enqueue_media();
+		wp_enqueue_script( 'cld-template-media', CLD_URL . 'assets/js/template-media.js', array( 'jquery' ), CLD_VERSION, true );
+	}
 }
 add_action( 'admin_enqueue_scripts', 'cld_enqueue_template_media' );
+
+function cld_admin_header( $eyebrow, $title, $description ) {
+	?>
+	<div class="cld-admin-shell wrap">
+		<div class="cld-brandbar"><div><strong>Certificate Lookup &amp; Download</strong><span><?php esc_html_e( 'Built by Memories Creative', 'certificate-lookup' ); ?></span></div><a href="https://memoriescreative.com/" target="_blank" rel="noopener noreferrer">memoriescreative.com ↗</a></div>
+		<div class="cld-admin-hero"><span class="cld-admin-eyebrow"><?php echo esc_html( $eyebrow ); ?></span><h1><?php echo esc_html( $title ); ?></h1><p><?php echo esc_html( $description ); ?></p></div>
+	<?php
+}
+
+function cld_admin_footer() {
+	?>
+		<p class="cld-admin-footer"><?php esc_html_e( 'Built and maintained by', 'certificate-lookup' ); ?> <a href="https://memoriescreative.com/" target="_blank" rel="noopener noreferrer">Memories Creative</a></p>
+	<?php cld_admin_footer(); ?>
+	<?php
+}
 
 function cld_default_pdf_positions() {
 	return array(
@@ -118,20 +136,16 @@ function cld_render_database_page() {
 	$lookup_column  = get_option( 'cld_lookup_column', '' );
 	$field_mappings = get_option( 'cld_pdf_field_mappings', array() );
 	?>
-	<div class="wrap">
-		<h1><?php esc_html_e( 'Certificate Data Source', 'certificate-lookup' ); ?></h1>
-		<p><?php esc_html_e( 'Choose the existing database table that contains your certificate data. No duplicate certificate records are needed.', 'certificate-lookup' ); ?></p>
-		<form method="get"><input type="hidden" name="page" value="cld-certificates"><label for="cld-source-table"><?php esc_html_e( 'Database table', 'certificate-lookup' ); ?></label> <select id="cld-source-table" name="source_table" onchange="this.form.submit()"><option value=""><?php esc_html_e( 'Select a table', 'certificate-lookup' ); ?></option><?php foreach ( $tables as $table ) : ?><option value="<?php echo esc_attr( $table ); ?>" <?php selected( $selected_table, $table ); ?>><?php echo esc_html( $table ); ?></option><?php endforeach; ?></select></form>
+	<?php cld_admin_header( __( 'Configuration', 'certificate-lookup' ), __( 'Certificate Data Source', 'certificate-lookup' ), __( 'Choose the existing database table that holds certificate records, then map the information that belongs on each generated certificate.', 'certificate-lookup' ) ); ?>
+	<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 1', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Database table', 'certificate-lookup' ); ?></h2></div><form method="get" class="cld-field"><input type="hidden" name="page" value="cld-certificates"><label for="cld-source-table"><?php esc_html_e( 'Table', 'certificate-lookup' ); ?></label><select id="cld-source-table" name="source_table" onchange="this.form.submit()"><option value=""><?php esc_html_e( 'Select a table', 'certificate-lookup' ); ?></option><?php foreach ( $tables as $table ) : ?><option value="<?php echo esc_attr( $table ); ?>" <?php selected( $selected_table, $table ); ?>><?php echo esc_html( $table ); ?></option><?php endforeach; ?></select></form></div>
 		<?php if ( $columns ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cld_save_data_source"><input type="hidden" name="source_table" value="<?php echo esc_attr( $selected_table ); ?>"><?php wp_nonce_field( 'cld_save_data_source' ); ?>
-				<table class="form-table" role="presentation"><tr><th><label for="cld-lookup-column"><?php esc_html_e( 'Unique number column', 'certificate-lookup' ); ?></label></th><td><select id="cld-lookup-column" name="lookup_column" required><?php foreach ( $columns as $column ) : ?><option value="<?php echo esc_attr( $column ); ?>" <?php selected( $lookup_column, $column ); ?>><?php echo esc_html( $column ); ?></option><?php endforeach; ?></select><p class="description"><?php esc_html_e( 'Visitors enter a value from this column to download their certificate.', 'certificate-lookup' ); ?></p></td></tr></table>
-				<h2><?php esc_html_e( 'PDF Text Placements', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Use any database column inside braces. Available placeholders:', 'certificate-lookup' ); ?> <?php foreach ( $columns as $column ) : ?><code>{<?php echo esc_html( $column ); ?>}</code> <?php endforeach; ?></p><p><?php esc_html_e( 'Example: This certificate was awarded to {firstname} on {date_created}', 'certificate-lookup' ); ?></p>
-				<table class="widefat"><thead><tr><th><?php esc_html_e( 'Text / placeholders', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'X (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Y (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Font size (pt)', 'certificate-lookup' ); ?></th></tr></thead><tbody><?php for ( $index = 0; $index < 6; $index++ ) : $mapping = $field_mappings[ $index ] ?? array( 'template' => '', 'x' => 40, 'y' => 50 + ( $index * 15 ), 'size' => 12 ); ?><tr><td><input class="large-text" name="field_mappings[<?php echo esc_attr( $index ); ?>][template]" value="<?php echo esc_attr( $mapping['template'] ?? '' ); ?>" placeholder="{firstname} {lastname}"></td><td><input class="small-text" type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][x]" value="<?php echo esc_attr( $mapping['x'] ); ?>"></td><td><input class="small-text" type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][y]" value="<?php echo esc_attr( $mapping['y'] ); ?>"></td><td><input class="small-text" type="number" min="1" step="0.5" name="field_mappings[<?php echo esc_attr( $index ); ?>][size]" value="<?php echo esc_attr( $mapping['size'] ); ?>"></td></tr><?php endfor; ?></tbody></table>
-				<?php submit_button( __( 'Save Data Source', 'certificate-lookup' ) ); ?>
+				<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 2', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Unique number column', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Visitors enter a value from this column to find and download their certificate.', 'certificate-lookup' ); ?></p></div><div class="cld-field"><label for="cld-lookup-column"><?php esc_html_e( 'Column', 'certificate-lookup' ); ?></label><select id="cld-lookup-column" name="lookup_column" required><?php foreach ( $columns as $column ) : ?><option value="<?php echo esc_attr( $column ); ?>" <?php selected( $lookup_column, $column ); ?>><?php echo esc_html( $column ); ?></option><?php endforeach; ?></select></div></div>
+				<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 3', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Certificate text placements', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Use database column names inside braces to place their values on the generated PDF.', 'certificate-lookup' ); ?></p></div><div class="cld-placeholder-list"><?php foreach ( $columns as $column ) : ?><code>{<?php echo esc_html( $column ); ?>}</code><?php endforeach; ?></div><p class="cld-example"><?php esc_html_e( 'This certificate was awarded to', 'certificate-lookup' ); ?> {firstname} {lastname} <?php esc_html_e( 'on', 'certificate-lookup' ); ?> {date_created}</p><table class="cld-placement-table"><thead><tr><th><?php esc_html_e( 'Text / placeholders', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'X (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Y (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Font (pt)', 'certificate-lookup' ); ?></th></tr></thead><tbody><?php for ( $index = 0; $index < 6; $index++ ) : $mapping = $field_mappings[ $index ] ?? array( 'template' => '', 'x' => 40, 'y' => 50 + ( $index * 15 ), 'size' => 12 ); ?><tr><td><input name="field_mappings[<?php echo esc_attr( $index ); ?>][template]" value="<?php echo esc_attr( $mapping['template'] ?? '' ); ?>" placeholder="{firstname} {lastname}"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][x]" value="<?php echo esc_attr( $mapping['x'] ); ?>"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][y]" value="<?php echo esc_attr( $mapping['y'] ); ?>"></td><td><input type="number" min="1" step="0.5" name="field_mappings[<?php echo esc_attr( $index ); ?>][size]" value="<?php echo esc_attr( $mapping['size'] ); ?>"></td></tr><?php endfor; ?></tbody></table><p><button class="cld-button" type="submit"><?php esc_html_e( 'Save Data Source', 'certificate-lookup' ); ?></button></p></div>
 			</form>
 		<?php endif; ?>
-	</div>
+	<?php cld_admin_footer(); ?>
 	<?php
 }
 
@@ -175,26 +189,19 @@ function cld_render_template_page() {
 		return;
 	}
 
-	$template_html = get_option( 'cld_certificate_template_html', cld_default_template_html() );
-	$template_css  = get_option( 'cld_certificate_template_css', cld_default_template_css() );
-	$pdf_template_id = absint( get_option( 'cld_pdf_template_id', 0 ) );
-	$pdf_page        = max( 1, absint( get_option( 'cld_pdf_template_page', 1 ) ) );
+	$image_id = absint( get_option( 'cld_template_image_id', 0 ) );
 	?>
-	<div class="wrap">
-		<h1><?php esc_html_e( 'Certificate Template', 'certificate-lookup' ); ?></h1>
+	<?php cld_admin_header( __( 'Design', 'certificate-lookup' ), __( 'Certificate Template', 'certificate-lookup' ), __( 'Select the certificate image used as the background. Configure text fields and positions in Certificates → Data Source.', 'certificate-lookup' ) ); ?>
 		<?php if ( isset( $_GET['cld_message'] ) ) : ?>
-			<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sanitize_text_field( wp_unslash( $_GET['cld_message'] ) ) ); ?></p></div>
+			<div class="cld-notice"><?php echo esc_html( sanitize_text_field( wp_unslash( $_GET['cld_message'] ) ) ); ?></div>
 		<?php endif; ?>
 		<p><?php esc_html_e( 'Select the finished certificate image that will be used as the background. Set database fields and their positions in Certificates → Certificate Data Source.', 'certificate-lookup' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="cld_save_template">
 			<?php wp_nonce_field( 'cld_save_template' ); ?>
-			<table class="form-table" role="presentation">
-				<tr><th scope="row"><label for="cld-template-image-id"><?php esc_html_e( 'Certificate background image', 'certificate-lookup' ); ?></label></th><td><input type="hidden" id="cld-template-image-id" name="template_image_id" value="<?php echo esc_attr( absint( get_option( 'cld_template_image_id', 0 ) ) ); ?>"><button type="button" class="button" id="cld-select-template-image"><?php esc_html_e( 'Choose Image from Media Library', 'certificate-lookup' ); ?></button><span id="cld-template-image-name"><?php $image_id = absint( get_option( 'cld_template_image_id', 0 ) ); echo esc_html( $image_id ? get_the_title( $image_id ) : __( 'No image selected', 'certificate-lookup' ) ); ?></span><p class="description"><?php esc_html_e( 'Upload a PNG or JPG certificate design. The plugin writes database values over this image and generates a PDF.', 'certificate-lookup' ); ?></p></td></tr>
-			</table>
-			<?php submit_button( __( 'Save Template', 'certificate-lookup' ) ); ?>
+			<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Background image', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Certificate design', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Upload a PNG or JPG certificate design. The plugin places mapped text over the image and exports a PDF.', 'certificate-lookup' ); ?></p></div><div class="cld-template-picker"><input type="hidden" id="cld-template-image-id" name="template_image_id" value="<?php echo esc_attr( $image_id ); ?>"><button type="button" class="cld-button" id="cld-select-template-image"><?php esc_html_e( 'Choose Image from Media Library', 'certificate-lookup' ); ?></button><span class="cld-template-picker__name" id="cld-template-image-name"><?php echo esc_html( $image_id ? get_the_title( $image_id ) : __( 'No image selected', 'certificate-lookup' ) ); ?></span></div><p><button type="submit" class="cld-button"><?php esc_html_e( 'Save Template', 'certificate-lookup' ); ?></button></p></div>
 		</form>
-	</div>
+	<?php cld_admin_footer(); ?>
 	<?php
 }
 
@@ -328,6 +335,42 @@ function cld_get_certificate( $certificate_number ) {
 	return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM `' . str_replace( '`', '', $table_name ) . '` WHERE `' . str_replace( '`', '', $lookup_column ) . '` = %s LIMIT 1', $certificate_number ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 }
 
+function cld_render_image_preview( $certificate = null ) {
+	$image_id  = absint( get_option( 'cld_template_image_id', 0 ) );
+	$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
+	$metadata  = $image_id ? wp_get_attachment_metadata( $image_id ) : array();
+	$image_width  = absint( $metadata['width'] ?? 0 );
+	$image_height = absint( $metadata['height'] ?? 0 );
+
+	if ( ! $image_url || ! $image_width || ! $image_height ) {
+		return '<div class="cld-lookup__preview-empty"><strong>' . esc_html__( 'No template image selected', 'certificate-lookup' ) . '</strong><span>' . esc_html__( 'An administrator must select a certificate background image first.', 'certificate-lookup' ) . '</span></div>';
+	}
+
+	$page_width  = $image_width >= $image_height ? 297 : 210;
+	$page_height = $page_width * ( $image_height / $image_width );
+	$output      = '<div class="cld-preview-canvas"><img src="' . esc_url( $image_url ) . '" alt="' . esc_attr__( 'Certificate template', 'certificate-lookup' ) . '">';
+
+	if ( $certificate ) {
+		$values = array();
+		foreach ( get_object_vars( $certificate ) as $column => $value ) {
+			$values[ '{' . $column . '}' ] = (string) $value;
+		}
+		foreach ( get_option( 'cld_pdf_field_mappings', array() ) as $mapping ) {
+			$text_template = $mapping['template'] ?? '';
+			if ( ! $text_template ) {
+				continue;
+			}
+			$x = max( 0, (float) ( $mapping['x'] ?? 0 ) );
+			$y = max( 0, (float) ( $mapping['y'] ?? 0 ) );
+			$size = max( 1, (float) ( $mapping['size'] ?? 12 ) );
+			$font_size = ( $size * 0.352778 / $page_width ) * 100;
+			$output .= '<span class="cld-preview-text" style="left:' . esc_attr( ( $x / $page_width ) * 100 ) . '%;top:' . esc_attr( ( $y / $page_height ) * 100 ) . '%;font-size:' . esc_attr( $font_size ) . 'cqw">' . esc_html( strtr( $text_template, $values ) ) . '</span>';
+		}
+	}
+
+	return $output . '</div>';
+}
+
 function cld_lookup_shortcode() {
 	$certificate_number = '';
 	$certificate        = null;
@@ -338,29 +381,27 @@ function cld_lookup_shortcode() {
 		$certificate_number = sanitize_text_field( wp_unslash( $_POST['certificate_number'] ?? '' ) );
 		$certificate        = cld_get_certificate( $certificate_number );
 	}
-	$preview_url  = wp_nonce_url( admin_url( 'admin-post.php?action=cld_preview_certificate_template' ), 'cld_preview_template' );
 	$download_url = '';
 	if ( $certificate ) {
 		$download_url = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number );
-		$preview_url  = wp_nonce_url( admin_url( 'admin-post.php?action=cld_download_certificate&inline=1&number=' . rawurlencode( $certificate_number ) ), 'cld_download_' . $certificate_number );
 	}
 
 	ob_start();
 	?>
-	<div class="cld-lookup cld-lookup--found">
+	<section class="cld-lookup-shell"><header class="cld-lookup-hero"><span><?php esc_html_e( 'Certificate Portal', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Find your certificate', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Enter the number printed on your certificate to preview it and download your PDF.', 'certificate-lookup' ); ?></p></header><div class="cld-lookup cld-lookup--found">
 		<div class="cld-lookup__panel"><form method="post" class="cld-lookup__form">
 			<?php wp_nonce_field( 'cld_lookup', 'cld_lookup_nonce' ); ?>
 			<label for="cld-certificate-number"><?php esc_html_e( 'Certificate number', 'certificate-lookup' ); ?></label>
-			<input id="cld-certificate-number" name="certificate_number" value="<?php echo esc_attr( $certificate_number ); ?>" required>
-			<button type="submit" name="cld_lookup_submit"><?php esc_html_e( 'Find Certificate', 'certificate-lookup' ); ?></button>
+			<input id="cld-certificate-number" name="certificate_number" value="<?php echo esc_attr( $certificate_number ); ?>" placeholder="<?php esc_attr_e( 'Enter your certificate number', 'certificate-lookup' ); ?>" required>
+			<button type="submit" name="cld_lookup_submit"><?php esc_html_e( 'Find certificate', 'certificate-lookup' ); ?></button>
 		</form>
 		<?php if ( $searched && $certificate ) : ?>
-			<div class="cld-lookup__result cld-lookup__result--success"><strong><?php esc_html_e( 'Certificate found', 'certificate-lookup' ); ?></strong><a class="cld-download" href="<?php echo esc_url( $download_url ); ?>"><?php esc_html_e( 'Download Certificate', 'certificate-lookup' ); ?></a></div>
+			<div class="cld-lookup__result cld-lookup__result--success"><strong><?php esc_html_e( 'Certificate found', 'certificate-lookup' ); ?></strong><span><?php esc_html_e( 'Your verified certificate is ready to download.', 'certificate-lookup' ); ?></span><a class="cld-download" href="<?php echo esc_url( $download_url ); ?>"><?php esc_html_e( 'Download certificate', 'certificate-lookup' ); ?></a></div>
 		<?php elseif ( $searched ) : ?>
 			<p class="cld-lookup__result cld-lookup__result--error"><?php esc_html_e( 'No certificate matches that number. Check it and try again.', 'certificate-lookup' ); ?></p>
 		<?php endif; ?>
-		</div><div class="cld-lookup__preview"><iframe title="<?php esc_attr_e( 'Certificate preview', 'certificate-lookup' ); ?>" src="<?php echo esc_url( $preview_url ); ?>"></iframe></div>
-	</div>
+		</div><div class="cld-lookup__preview"><?php echo cld_render_image_preview( $certificate ); ?><?php if ( $certificate ) : ?><span class="cld-lookup__preview-badge"><?php esc_html_e( 'Verified', 'certificate-lookup' ); ?></span><?php endif; ?></div>
+	</div></section>
 	<?php
 	return ob_get_clean();
 }
