@@ -146,7 +146,7 @@ class CLD_Shortcode {
 	}
 
 	/**
-	 * Generate live HTML/CSS canvas preview of certificate.
+	 * Generate live HTML/CSS canvas preview of certificate (ORIGINAL rendering logic restored for frontend).
 	 *
 	 * @param object|null $certificate Certificate record or null.
 	 * @return string HTML output.
@@ -189,21 +189,10 @@ class CLD_Shortcode {
 				$x           = max( 0, (float) ( $mapping['x'] ?? 0 ) );
 				$y           = max( 0, (float) ( $mapping['y'] ?? 0 ) );
 				$size        = max( 1, (float) ( $mapping['size'] ?? 12 ) );
-				$align       = strtoupper( $mapping['align'] ?? 'L' );
 				$font_size   = ( $size * 0.352778 / $page_width ) * 100;
 				$font_family = CLD_PDF::get_css_font_family( $font_setting );
 
-				$transform_x = '0%';
-				$text_align  = 'left';
-				if ( 'C' === $align ) {
-					$transform_x = '-50%';
-					$text_align  = 'center';
-				} elseif ( 'R' === $align ) {
-					$transform_x = '-100%';
-					$text_align  = 'right';
-				}
-
-				$font_style = 'left:' . ( ( $x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw;transform:translate(' . $transform_x . ', -50%);text-align:' . $text_align;
+				$font_style = 'left:' . ( ( $x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw';
 
 				if ( 'inherit' !== $font_family ) {
 					$font_style .= ';font-family:' . $font_family . ', Georgia, serif';
