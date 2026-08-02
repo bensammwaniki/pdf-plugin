@@ -60,27 +60,17 @@ function cld_add_admin_menu() {
 		'dashicons-awards',
 		26
 	);
-	add_submenu_page(
-		'cld-certificates',
-		__( 'Certificate Template', 'certificate-lookup' ),
-		__( 'Certificate Template', 'certificate-lookup' ),
-		'manage_options',
-		'cld-certificate-template',
-		'cld_render_template_page'
-	);
 }
 add_action( 'admin_menu', 'cld_add_admin_menu' );
 
 function cld_enqueue_template_media( $hook ) {
-	if ( ! in_array( $hook, array( 'toplevel_page_cld-certificates', 'certificates_page_cld-certificate-template' ), true ) ) {
+	if ( 'toplevel_page_cld-certificates' !== $hook ) {
 		return;
 	}
 
 	wp_enqueue_style( 'cld-admin', CLD_URL . 'assets/css/admin.css', array(), CLD_VERSION );
-	if ( 'certificates_page_cld-certificate-template' === $hook ) {
-		wp_enqueue_media();
-		wp_enqueue_script( 'cld-template-media', CLD_URL . 'assets/js/template-media.js', array( 'jquery' ), CLD_VERSION, true );
-	}
+	wp_enqueue_media();
+	wp_enqueue_script( 'cld-template-media', CLD_URL . 'assets/js/template-media.js', array( 'jquery' ), CLD_VERSION, true );
 }
 add_action( 'admin_enqueue_scripts', 'cld_enqueue_template_media' );
 
@@ -95,7 +85,7 @@ function cld_admin_header( $eyebrow, $title, $description ) {
 function cld_admin_footer() {
 	?>
 		<p class="cld-admin-footer"><?php esc_html_e( 'Built and maintained by', 'certificate-lookup' ); ?> <a href="https://memoriescreative.com/" target="_blank" rel="noopener noreferrer">Memories Creative</a></p>
-	<?php cld_admin_footer(); ?>
+	</div>
 	<?php
 }
 
@@ -106,6 +96,85 @@ function cld_default_pdf_positions() {
 		'issue_date'         => array( 'x' => 40, 'y' => 160, 'size' => 12 ),
 		'certificate_number' => array( 'x' => 40, 'y' => 175, 'size' => 10 ),
 	);
+}
+
+function cld_normalize_font_setting( $font_setting ) {
+	$font_setting = trim( (string) $font_setting );
+	if ( '' === $font_setting ) {
+		return '';
+	}
+
+	if ( preg_match( '/fonts\.googleapis\.com|fonts\.gstatic\.com/i', $font_setting ) ) {
+		$query = array();
+		parse_str( wp_parse_url( $font_setting, PHP_URL_QUERY ) ?? '', $query );
+		$family = $query['family'] ?? '';
+		if ( $family ) {
+			$font_setting = str_replace( '+', ' ', $family );
+		}
+	}
+
+	return trim( urldecode( $font_setting ) );
+}
+
+function cld_get_google_font_import_url( $font_setting ) {
+	$font_name = cld_normalize_font_setting( $font_setting );
+	if ( '' === $font_name ) {
+		return '';
+	}
+
+	return 'https://fonts.googleapis.com/css2?family=' . rawurlencode( $font_name ) . ':wght@400;700&display=swap';
+}
+
+function cld_get_css_font_family( $font_setting ) {
+	$font_name = cld_normalize_font_setting( $font_setting );
+	if ( '' === $font_name ) {
+		return 'inherit';
+	}
+
+	if ( strpos( $font_name, ',' ) !== false ) {
+		return $font_name;
+	}
+
+	return "'" . str_replace( array( "'", '"' ), '', $font_name ) . "'";
+}
+
+function cld_get_pdf_font_family( $font_setting ) {
+	$font_name = strtolower( cld_normalize_font_setting( $font_setting ) );
+	if ( '' === $font_name ) {
+		return 'dejavusans';
+	}
+
+	$font_map = array(
+		'dejavusans'      => 'dejavusans',
+		'dejavu sans'     => 'dejavusans',
+		'helvetica'       => 'helvetica',
+		'arial'           => 'helvetica',
+		'times'           => 'times',
+		'times new roman' => 'times',
+		'courier'         => 'courier',
+		'roboto'          => 'helvetica',
+		'open sans'       => 'helvetica',
+		'lato'            => 'helvetica',
+		'montserrat'      => 'helvetica',
+		'poppins'         => 'helvetica',
+		'playfair display' => 'times',
+		'merriweather'    => 'times',
+	);
+
+	return $font_map[ $font_name ] ?? 'dejavusans';
+}
+
+function cld_hex_to_rgb( $hex_color ) {
+	$hex_color = ltrim( (string) $hex_color, '#' );
+	if ( 3 === strlen( $hex_color ) ) {
+		$hex_color = $hex_color[0] . $hex_color[0] . $hex_color[1] . $hex_color[1] . $hex_color[2] . $hex_color[2];
+	}
+
+	if ( 6 !== strlen( $hex_color ) ) {
+		return array( 29, 41, 57 );
+	}
+
+	return array_map( 'hexdec', str_split( $hex_color, 2 ) );
 }
 
 function cld_database_tables() {
@@ -120,6 +189,17 @@ function cld_database_columns( $table_name ) {
 
 	global $wpdb;
 	return $wpdb->get_col( 'DESCRIBE `' . str_replace( '`', '', $table_name ) . '`', 0 );
+}
+
+function cld_render_template_panel() {
+	$image_id = absint( get_option( 'cld_template_image_id', 0 ) );
+	?>
+	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<input type="hidden" name="action" value="cld_save_template">
+		<?php wp_nonce_field( 'cld_save_template' ); ?>
+		<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Template', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Certificate background image', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Upload a PNG or JPG certificate design. Mapped database text is placed over this image and exported as a PDF.', 'certificate-lookup' ); ?></p></div><div class="cld-template-picker"><input type="hidden" id="cld-template-image-id" name="template_image_id" value="<?php echo esc_attr( $image_id ); ?>"><button type="button" class="cld-button" id="cld-select-template-image"><?php esc_html_e( 'Choose Image from Media Library', 'certificate-lookup' ); ?></button><span class="cld-template-picker__name" id="cld-template-image-name"><?php echo esc_html( $image_id ? get_the_title( $image_id ) : __( 'No image selected', 'certificate-lookup' ) ); ?></span></div><p><button type="submit" class="cld-button"><?php esc_html_e( 'Save Template', 'certificate-lookup' ); ?></button></p></div>
+	</form>
+	<?php
 }
 
 function cld_render_database_page() {
@@ -137,14 +217,16 @@ function cld_render_database_page() {
 	$field_mappings = get_option( 'cld_pdf_field_mappings', array() );
 	?>
 	<?php cld_admin_header( __( 'Configuration', 'certificate-lookup' ), __( 'Certificate Data Source', 'certificate-lookup' ), __( 'Choose the existing database table that holds certificate records, then map the information that belongs on each generated certificate.', 'certificate-lookup' ) ); ?>
+	<?php if ( isset( $_GET['cld_message'] ) ) : ?><div class="cld-notice"><?php echo esc_html( sanitize_text_field( wp_unslash( $_GET['cld_message'] ) ) ); ?></div><?php endif; ?>
 	<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 1', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Database table', 'certificate-lookup' ); ?></h2></div><form method="get" class="cld-field"><input type="hidden" name="page" value="cld-certificates"><label for="cld-source-table"><?php esc_html_e( 'Table', 'certificate-lookup' ); ?></label><select id="cld-source-table" name="source_table" onchange="this.form.submit()"><option value=""><?php esc_html_e( 'Select a table', 'certificate-lookup' ); ?></option><?php foreach ( $tables as $table ) : ?><option value="<?php echo esc_attr( $table ); ?>" <?php selected( $selected_table, $table ); ?>><?php echo esc_html( $table ); ?></option><?php endforeach; ?></select></form></div>
 		<?php if ( $columns ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="cld_save_data_source"><input type="hidden" name="source_table" value="<?php echo esc_attr( $selected_table ); ?>"><?php wp_nonce_field( 'cld_save_data_source' ); ?>
 				<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 2', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Unique number column', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Visitors enter a value from this column to find and download their certificate.', 'certificate-lookup' ); ?></p></div><div class="cld-field"><label for="cld-lookup-column"><?php esc_html_e( 'Column', 'certificate-lookup' ); ?></label><select id="cld-lookup-column" name="lookup_column" required><?php foreach ( $columns as $column ) : ?><option value="<?php echo esc_attr( $column ); ?>" <?php selected( $lookup_column, $column ); ?>><?php echo esc_html( $column ); ?></option><?php endforeach; ?></select></div></div>
-				<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 3', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Certificate text placements', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Use database column names inside braces to place their values on the generated PDF.', 'certificate-lookup' ); ?></p></div><div class="cld-placeholder-list"><?php foreach ( $columns as $column ) : ?><code>{<?php echo esc_html( $column ); ?>}</code><?php endforeach; ?></div><p class="cld-example"><?php esc_html_e( 'This certificate was awarded to', 'certificate-lookup' ); ?> {firstname} {lastname} <?php esc_html_e( 'on', 'certificate-lookup' ); ?> {date_created}</p><table class="cld-placement-table"><thead><tr><th><?php esc_html_e( 'Text / placeholders', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'X (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Y (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Font (pt)', 'certificate-lookup' ); ?></th></tr></thead><tbody><?php for ( $index = 0; $index < 6; $index++ ) : $mapping = $field_mappings[ $index ] ?? array( 'template' => '', 'x' => 40, 'y' => 50 + ( $index * 15 ), 'size' => 12 ); ?><tr><td><input name="field_mappings[<?php echo esc_attr( $index ); ?>][template]" value="<?php echo esc_attr( $mapping['template'] ?? '' ); ?>" placeholder="{firstname} {lastname}"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][x]" value="<?php echo esc_attr( $mapping['x'] ); ?>"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][y]" value="<?php echo esc_attr( $mapping['y'] ); ?>"></td><td><input type="number" min="1" step="0.5" name="field_mappings[<?php echo esc_attr( $index ); ?>][size]" value="<?php echo esc_attr( $mapping['size'] ); ?>"></td></tr><?php endfor; ?></tbody></table><p><button class="cld-button" type="submit"><?php esc_html_e( 'Save Data Source', 'certificate-lookup' ); ?></button></p></div>
+				<div class="cld-panel"><div class="cld-panel__heading"><span class="cld-panel-kicker"><?php esc_html_e( 'Step 3', 'certificate-lookup' ); ?></span><h2><?php esc_html_e( 'Certificate text placements', 'certificate-lookup' ); ?></h2><p><?php esc_html_e( 'Use database column names inside braces to place their values on the generated PDF.', 'certificate-lookup' ); ?></p></div><div class="cld-placeholder-list"><?php foreach ( $columns as $column ) : ?><code>{<?php echo esc_html( $column ); ?>}</code><?php endforeach; ?></div><p class="cld-example"><?php esc_html_e( 'This certificate was awarded to', 'certificate-lookup' ); ?> {firstname} {lastname} <?php esc_html_e( 'on', 'certificate-lookup' ); ?> {date_created}</p><table class="cld-placement-table"><thead><tr><th><?php esc_html_e( 'Text / placeholders', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'X (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Y (mm)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Font (pt)', 'certificate-lookup' ); ?></th><th><?php esc_html_e( 'Google font', 'certificate-lookup' ); ?></th></tr></thead><tbody><?php for ( $index = 0; $index < 6; $index++ ) : $mapping = $field_mappings[ $index ] ?? array( 'template' => '', 'x' => 40, 'y' => 50 + ( $index * 15 ), 'size' => 12, 'font' => '' ); ?><tr><td><input name="field_mappings[<?php echo esc_attr( $index ); ?>][template]" value="<?php echo esc_attr( $mapping['template'] ?? '' ); ?>" placeholder="{firstname} {lastname}"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][x]" value="<?php echo esc_attr( $mapping['x'] ); ?>"></td><td><input type="number" min="0" step="0.1" name="field_mappings[<?php echo esc_attr( $index ); ?>][y]" value="<?php echo esc_attr( $mapping['y'] ); ?>"></td><td><input type="number" min="1" step="0.5" name="field_mappings[<?php echo esc_attr( $index ); ?>][size]" value="<?php echo esc_attr( $mapping['size'] ); ?>"></td><td><input name="field_mappings[<?php echo esc_attr( $index ); ?>][font]" value="<?php echo esc_attr( $mapping['font'] ?? '' ); ?>" placeholder="Roboto or Open Sans"></td></tr><?php endfor; ?></tbody></table><p><button class="cld-button" type="submit"><?php esc_html_e( 'Save Data Source', 'certificate-lookup' ); ?></button></p></div>
 			</form>
 		<?php endif; ?>
+	<?php cld_render_template_panel(); ?>
 	<?php cld_admin_footer(); ?>
 	<?php
 }
@@ -165,7 +247,14 @@ function cld_save_data_source() {
 	foreach ( wp_unslash( $_POST['field_mappings'] ?? array() ) as $mapping ) {
 		$template = sanitize_text_field( $mapping['template'] ?? '' );
 		if ( $template ) {
-			$mappings[] = array( 'template' => $template, 'x' => max( 0, (float) ( $mapping['x'] ?? 0 ) ), 'y' => max( 0, (float) ( $mapping['y'] ?? 0 ) ), 'size' => max( 1, (float) ( $mapping['size'] ?? 12 ) ) );
+			$mappings[] = array(
+				'template' => $template,
+				'x'         => max( 0, (float) ( $mapping['x'] ?? 0 ) ),
+				'y'         => max( 0, (float) ( $mapping['y'] ?? 0 ) ),
+				'size'      => max( 1, (float) ( $mapping['size'] ?? 12 ) ),
+				'font'      => sanitize_text_field( $mapping['font'] ?? '' ),
+				'color'     => sanitize_text_field( $mapping['color'] ?? '#1d2939' ),
+			);
 		}
 	}
 	update_option( 'cld_source_table', $table_name );
@@ -237,7 +326,7 @@ function cld_save_template() {
 	update_option( 'cld_pdf_template_id', $pdf_template_id );
 	update_option( 'cld_pdf_template_page', $pdf_page );
 	update_option( 'cld_pdf_positions', $pdf_positions );
-	wp_safe_redirect( add_query_arg( array( 'page' => 'cld-certificate-template', 'cld_message' => rawurlencode( __( 'Template saved.', 'certificate-lookup' ) ) ), admin_url( 'admin.php' ) ) );
+	wp_safe_redirect( add_query_arg( array( 'page' => 'cld-certificates', 'cld_message' => rawurlencode( __( 'Template saved.', 'certificate-lookup' ) ) ), admin_url( 'admin.php' ) ) );
 	exit;
 }
 add_action( 'admin_post_cld_save_template', 'cld_save_template' );
@@ -352,6 +441,7 @@ function cld_render_image_preview( $certificate = null ) {
 
 	if ( $certificate ) {
 		$values = array();
+		$font_imports = array();
 		foreach ( get_object_vars( $certificate ) as $column => $value ) {
 			$values[ '{' . $column . '}' ] = (string) $value;
 		}
@@ -360,11 +450,26 @@ function cld_render_image_preview( $certificate = null ) {
 			if ( ! $text_template ) {
 				continue;
 			}
+			$font_import = cld_get_google_font_import_url( $mapping['font'] ?? '' );
+			if ( $font_import && ! in_array( $font_import, $font_imports, true ) ) {
+				$font_imports[] = $font_import;
+			}
 			$x = max( 0, (float) ( $mapping['x'] ?? 0 ) );
 			$y = max( 0, (float) ( $mapping['y'] ?? 0 ) );
 			$size = max( 1, (float) ( $mapping['size'] ?? 12 ) );
 			$font_size = ( $size * 0.352778 / $page_width ) * 100;
-			$output .= '<span class="cld-preview-text" style="left:' . esc_attr( ( $x / $page_width ) * 100 ) . '%;top:' . esc_attr( ( $y / $page_height ) * 100 ) . '%;font-size:' . esc_attr( $font_size ) . 'cqw">' . esc_html( strtr( $text_template, $values ) ) . '</span>';
+			$font_family = cld_get_css_font_family( $mapping['font'] ?? '' );
+			$font_style = 'left:' . ( ( $x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw';
+			if ( 'inherit' !== $font_family ) {
+				$font_style .= ';font-family:' . $font_family . ', Georgia, serif';
+			}
+			$font_style .= ';color:' . sanitize_hex_color( $mapping['color'] ?? '#1d2939' );
+			$output .= '<span class="cld-preview-text" style="' . esc_attr( $font_style ) . '">' . esc_html( strtr( $text_template, $values ) ) . '</span>';
+		}
+		if ( $font_imports ) {
+			$output = str_replace( '<div class="cld-preview-canvas"><img src="', '<div class="cld-preview-canvas"><style>' . implode( "\n", array_map( static function ( $import_url ) {
+				return '@import url(\"' . esc_url( $import_url ) . '\");';
+			}, $font_imports ) ) . '</style><img src="', $output );
 		}
 	}
 
@@ -474,7 +579,8 @@ function cld_write_certificate_fields( $pdf, $certificate ) {
 			$values[ '{' . $column . '}' ] = (string) $value;
 		}
 		$text = strtr( $text_template, $values );
-		$pdf->SetFontSize( (float) $mapping['size'] );
+		$pdf->SetFont( cld_get_pdf_font_family( $mapping['font'] ?? '' ), '', (float) $mapping['size'] );
+		$pdf->SetTextColor( ...cld_hex_to_rgb( $mapping['color'] ?? '#1d2939' ) );
 		$pdf->SetXY( (float) $mapping['x'], (float) $mapping['y'] );
 		$pdf->Cell( 0, 8, $text, 0, 0, 'L', false, '', 0, false, 'T', 'M' );
 	}
