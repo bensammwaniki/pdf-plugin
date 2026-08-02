@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Class CLD_Shortcode
  * Handles frontend shortcode rendering, AJAX lookup queries, preview generator, and PDF downloads.

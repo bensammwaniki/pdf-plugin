@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Class CLD_Database
  * Handles database table initialization, schema discovery, and record lookup.

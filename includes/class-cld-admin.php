@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Class CLD_Admin
  * Handles admin navigation, UI screens, visual template editor, and options saving.

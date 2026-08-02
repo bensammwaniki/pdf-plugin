@@ -1,4 +1,4 @@
-﻿jQuery(document).ready(function ($) {
+jQuery(document).ready(function ($) {
 	const $form = $('.cld-lookup__form');
 	if (!$form.length || typeof cldVars === 'undefined' || !cldVars.ajaxUrl) {
 		return; // No AJAX available, fallback to standard POST form submit

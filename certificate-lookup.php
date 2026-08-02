@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Plugin Name: Certificate Lookup & Download
  * Description: Lets visitors verify a certificate number and download a personalised certificate.

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Class CLD_PDF
  * Handles PDF generation, field mapping overlays, typography, and secure tokens.

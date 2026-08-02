@@ -1,4 +1,4 @@
-﻿jQuery(document).ready(function ($) {
+jQuery(document).ready(function ($) {
 	const $canvas = $('#cld-admin-preview-canvas');
 	const $tableBody = $('#cld-mappings-table-body');
 	if (!$canvas.length || !$tableBody.length) {
