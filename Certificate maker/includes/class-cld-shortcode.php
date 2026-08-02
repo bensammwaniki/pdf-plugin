@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * Class CLD_Shortcode
  * Handles frontend shortcode rendering, AJAX lookup queries, preview generator, and PDF downloads.
@@ -200,12 +200,13 @@ class CLD_Shortcode {
 				$rendered_text = strtr( $text_template, $values );
 				$text_width_mm = mb_strlen( $rendered_text ) * $size * 0.5;
 
-				if ( 'C' === $align ) {
+				// x = center of text, y = vertical center
+				if ( 'L' === $align ) {
 					$css_x = $x - ( $text_width_mm / 2 );
-				} elseif ( 'R' === $align ) {
-					$css_x = $x - $text_width_mm;
+				} elseif ( 'C' === $align ) {
+					$css_x = $x - ( $text_width_mm / 2 );
 				} else {
-					$css_x = $x;
+					$css_x = $x - $text_width_mm;
 				}
 
 				$font_style = 'left:' . ( ( $css_x / $page_width ) * 100 ) . '%;top:' . ( ( $y / $page_height ) * 100 ) . '%;font-size:' . $font_size . 'cqw;transform:translateY(-50%)';

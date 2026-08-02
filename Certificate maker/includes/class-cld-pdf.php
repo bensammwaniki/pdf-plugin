@@ -132,12 +132,13 @@ class CLD_PDF {
 			$x          = (float) ( $mapping['x'] ?? 0 );
 			$y          = (float) ( $mapping['y'] ?? 0 );
 
-			if ( 'C' === $align ) {
+			// x = center of text
+			if ( 'L' === $align ) {
 				$start_x = $x - ( $text_width / 2 );
-			} elseif ( 'R' === $align ) {
-				$start_x = $x - $text_width;
+			} elseif ( 'C' === $align ) {
+				$start_x = $x - ( $text_width / 2 );
 			} else {
-				$start_x = $x;
+				$start_x = $x - $text_width;
 			}
 
 			$pdf->SetXY( $start_x, $y );
