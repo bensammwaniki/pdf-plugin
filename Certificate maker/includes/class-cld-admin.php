@@ -206,7 +206,7 @@ class CLD_Admin {
 					<div class="cld-admin-preview-container" style="margin: 20px 0; background: #fbf8f6; padding: 15px; border: 1px solid rgba(36,24,25,0.14); border-radius: 8px;">
 						<h3><?php esc_html_e( 'Live Certificate Visual Editor (Drag to Reposition)', 'certificate-lookup' ); ?></h3>
 						<?php if ( $image_url ) : ?>
-							<div id="cld-admin-preview-canvas" class="cld-preview-canvas" data-page-width="<?php echo esc_attr( $page_width ); ?>" data-page-height="<?php echo esc_attr( $page_height ); ?>" style="position: relative; display: inline-block; width: 100%; max-width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.15); container-type: inline-size;">
+							<div id="cld-admin-preview-canvas" class="cld-preview-canvas" data-page-width="<?php echo esc_attr( $page_width ); ?>" data-page-height="<?php echo esc_attr( $page_height ); ?>" data-img-width="<?php echo esc_attr( $image_width ); ?>" data-img-height="<?php echo esc_attr( $image_height ); ?>" style="position: relative; display: inline-block; width: 100%; max-width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.15); container-type: inline-size;">
 								<img src="<?php echo esc_url( $image_url ); ?>" alt="<?php esc_attr_e( 'Certificate template preview', 'certificate-lookup' ); ?>" style="width: 100%; height: auto; display: block; border-radius: 4px;">
 							</div>
 						<?php else : ?>

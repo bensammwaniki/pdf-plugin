@@ -7,11 +7,19 @@ jQuery(document).ready(function ($) {
 
 	const pageWidth = parseFloat($canvas.data('page-width')) || 297;
 	const pageHeight = parseFloat($canvas.data('page-height')) || 210;
+	const imgWidthPx = parseFloat($canvas.data('img-width')) || 1;
+	const imgHeightPx = parseFloat($canvas.data('img-height')) || 1;
+	const pxToMm = pageWidth / imgWidthPx;
 
-	// Measure text width in mm using a canvas
+	// Measure text width in mm using a canvas with actual image dimensions
 	function measureTextMm(text, fontSizePt) {
 		if (!text) return 0;
-		return text.length * fontSizePt * 0.45;
+		var measureCanvas = document.createElement('canvas');
+		var ctx = measureCanvas.getContext('2d');
+		var fontPx = fontSizePt * (imgWidthPx / pageWidth);
+		ctx.font = fontPx + 'px Arial';
+		var textWidthPx = ctx.measureText(text).width;
+		return textWidthPx * pxToMm;
 	}
 
 	// Render overlay elements on preview canvas based on table inputs
